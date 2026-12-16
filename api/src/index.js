@@ -1,19 +1,20 @@
 const { app } = require('@azure/functions');
 const { TableClient } = require('@azure/data-tables');
 const crypto = require('node:crypto');
-const MAZE = ['S...#.','.#.#..','.#...#','.###..','...#..','.#...G'];
+const MAZE = ['S.#.....','...##B.#','..###..#','...#.#..','#...#..#','#..#.#..','#.......','...A#..G'];
 const DIR = {U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]};
-const MAX = 14;
+const MAX = 30;
 const fail = (status,message) => { throw Object.assign(new Error(message),{status}); };
 function verifyPath(path) {
   if (!Array.isArray(path) || path.length > MAX || !path.length) return false;
-  let x=0,y=0;
+  let x=0,y=0;const cartridges=new Set();
   for (const d of path) {
     if (!Object.hasOwn(DIR,d)) return false;
     const [dx,dy]=DIR[d]; x+=dx;y+=dy;
-    if (x<0||x>5||y<0||y>5||MAZE[y][x]==='#') return false;
+    if (x<0||x>=MAZE[0].length||y<0||y>=MAZE.length||MAZE[y][x]==='#') return false;
+    if (MAZE[y][x]==='A'||MAZE[y][x]==='B') cartridges.add(MAZE[y][x]);
   }
-  return MAZE[y][x]==='G';
+  return MAZE[y][x]==='G'&&cartridges.size===2;
 }
 function authorize(key) {
   const expected=process.env.TEACHER_KEY;

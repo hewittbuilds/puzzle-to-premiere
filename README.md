@@ -1,6 +1,6 @@
 # Puzzle to Premiere
 
-Hewittbuilds classroom pilot — an anonymous, puzzle-gated movie vote. Static frontend in `docs/`, Azure managed HTTP Functions API in `api/`, Azure Table Storage for session state. No AI, student accounts, names, email addresses or school identifiers are required.
+Hewittbuilds classroom pilot — an anonymous, puzzle-gated movie vote. Arcade Heist puzzle: collect both cartridges and reach the exit in 30 moves. Static frontend in `docs/`, Azure managed HTTP Functions API in `api/`, Azure Table Storage for session state. No AI, student accounts, names, email addresses or school identifiers are required.
 
 ## Quick Azure deployment
 

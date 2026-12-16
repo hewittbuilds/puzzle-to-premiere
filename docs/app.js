@@ -5,13 +5,13 @@ const API=configured||'/api/classroom';
 const safeUrl=s=>{try{let u=new URL(s);return u.protocol==='https:'?u.href:''}catch{return ''}};
 const FORMS=safeUrl(params.get('forms')||cfg.formsUrl||'');
 const mode=params.get('mode')==='forms'?'forms':'live';
-const MAZE=['S...#.','.#.#..','.#...#','.###..','...#..','.#...G'];
-const DIR={U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]}, MAX=14;
+const MAZE=['S.#.....','...##B.#','..###..#','...#.#..','#...#..#','#..#.#..','#.......','...A#..G'];
+const DIR={U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]}, MAX=30;
 const titles={pixels:'Pixels',freeguy:'Free Guy',tie:'It’s a tie!'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const storage={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let id=storage.get('premiere-device')||crypto.randomUUID();storage.set('premiere-device',id);
-let code='',path=[],x=0,y=0,visited=new Set(['0,0']),timer,teacherKey='',active=null,waiting=false;
+let code='',path=[],x=0,y=0,visited=new Set(['0,0']),collected=new Set(),attempts=0,finished=false,timer,teacherKey='',active=null,waiting=false;
 async function api(op,body={}){
   const res=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...body}),cache:'no-store',signal:AbortSignal.timeout(12000)});
   let data;try{data=await res.json()}catch{throw new Error('The API did not return JSON. Check the deployment or URL.')}
@@ -21,12 +21,36 @@ async function api(op,body={}){
 function baseLink(extra={}){const u=new URL(location.pathname,location.origin);if(configured)u.searchParams.set('api',configured);for(const [k,v] of Object.entries(extra))u.searchParams.set(k,v);return u.href;}
 function error(msg){const e=$('#err');if(e)e.textContent=msg||''}
 function setBusy(b){waiting=b;document.querySelectorAll('button[data-action]').forEach(x=>x.disabled=b)}
-function home(){clearInterval(timer);app.innerHTML='<section class="panel narrow"><span class="eyebrow">Student challenge</span><h1>Escape to the cinema.</h1><p>Solve the maze, then cast your vote for our movie.</p><form id="join"><label for="code">Class session code</label><input class="code" id="code" maxlength="6" autocomplete="off" placeholder="ABC123" value="'+esc(params.get('code')||'')+'" required><div class="error" id="err"></div><button data-action>Join classroom</button></form><p>Ask your teacher for the code on the board.</p></section>';
+function home(){clearInterval(timer);app.innerHTML='<section class="panel narrow"><span class="eyebrow">Student challenge</span><h1>Escape to the cinema.</h1><p>Collect both cartridges and escape the arcade, then cast your movie vote.</p><form id="join"><label for="code">Class session code</label><input class="code" id="code" maxlength="6" autocomplete="off" placeholder="ABC123" value="'+esc(params.get('code')||'')+'" required><div class="error" id="err"></div><button data-action>Join classroom</button></form><p>Ask your teacher for the code on the board.</p></section>';
 $('#join').onsubmit=async e=>{e.preventDefault();if(waiting)return;code=$('#code').value.trim().toUpperCase();setBusy(true);error('');try{const s=await api('join',{code,id});if(s.me?.vote)receipt(s.me.vote);else if(s.closed)closed(s);else if(s.me?.solved)choices();else puzzle();}catch(err){error(err.message)}finally{setBusy(false);}};
 if(params.get('code'))$('#join').requestSubmit();}
-function puzzle(){clearInterval(timer);path=[];x=y=0;visited=new Set(['0,0']);app.innerHTML='<section class="gridlayout"><div class="panel"><div class="row" style="justify-content:space-between"><span class="eyebrow">Escape to the cinema</span><span class="moves" id="moves">0 / '+MAX+'</span></div><div class="board" id="board" role="img" aria-label="Maze: robot starts in top-left, goal bottom-right"></div><div id="mazeStatus" class="muted" role="status"></div></div><div class="panel"><h2>Get the robot to the ticket booth</h2><p>Move through the open tiles in '+MAX+' moves or fewer. Avoid walls. Use the arrow keys or the buttons.</p><div class="controls"><span></span><button data-move="U" aria-label="Up">↑</button><span></span><button data-move="L" aria-label="Left">←</button><button data-move="D" aria-label="Down">↓</button><button data-move="R" aria-label="Right">→</button></div><button class="secondary" id="reset">Reset maze</button><div class="error" id="err"></div><button id="retry" hidden data-action>Unlock vote</button></div></section>';document.querySelectorAll('[data-move]').forEach(el=>el.onclick=()=>move(el.dataset.move));$('#reset').onclick=puzzle;$('#retry').onclick=solve;draw();}
-function draw(){if(!$('#board'))return;$('#board').innerHTML=MAZE.map((row,j)=>[...row].map((c,i)=>{const robot=i===x&&j===y;return '<div class="tile '+(c==='#'?'wall ':c==='G'?'goal ':'')+(visited.has(i+','+j)?'trail ':'')+(robot?'robot':'')+'">'+(robot?'◈':c==='#'?'▧':c==='G'?'★':visited.has(i+','+j)?'·':'')+'</div>'}).join('')).join('');$('#moves').textContent=path.length+' / '+MAX;$('#mazeStatus').textContent='Robot: column '+(x+1)+', row '+(y+1);}
-function move(d){if(!$('#board')||waiting||MAZE[y][x]==='G')return;if(path.length>=MAX){error('Out of moves. Reset and try another route.');return;}const [dx,dy]=DIR[d],nx=x+dx,ny=y+dy;if(nx<0||nx>5||ny<0||ny>5||MAZE[ny][nx]==='#'){error('That path is blocked.');return;}x=nx;y=ny;path.push(d);visited.add(x+','+y);error('');draw();if(MAZE[y][x]==='G')solve();else if(path.length===MAX)error('Out of moves. Reset and try another route.');}
+function puzzle(){
+  clearInterval(timer);path=[];x=y=0;visited=new Set(['0,0']);collected=new Set();finished=false;
+  app.innerHTML='<section class="gridlayout"><div class="panel"><div class="row" style="justify-content:space-between"><span class="eyebrow">Arcade Heist</span><span class="moves" id="moves">0 / '+MAX+'</span></div><div class="board" id="board" role="img" aria-label="Eight by eight maze. Collect both cartridges and reach the exit."></div><div id="mazeStatus" class="muted" role="status"></div></div><div class="panel"><h2>Recover both cartridges</h2><p>Collect cartridges <b>A</b> and <b>B</b>, then reach the ticket booth ★ in '+MAX+' moves or fewer. Choose your route carefully; the order matters. Use arrow keys or the buttons.</p><div class="inventory"><span class="cartridge" id="cartA">A · Not collected</span><span class="cartridge" id="cartB">B · Not collected</span></div><div class="controls"><span></span><button data-move="U" aria-label="Up">↑</button><span></span><button data-move="L" aria-label="Left">←</button><button data-move="D" aria-label="Down">↓</button><button data-move="R" aria-label="Right">→</button></div><button class="secondary" id="reset">Reset maze</button><div class="error" id="err"></div><p id="hint" class="muted">'+(attempts>=3?'Hint: collect A before B.':attempts>=2?'Hint: compare the cost of each cartridge order before you start.':'')+'</p><button id="retry" hidden data-action>Unlock vote</button></div></section>';
+  document.querySelectorAll('[data-move]').forEach(el=>el.onclick=()=>move(el.dataset.move));
+  $('#reset').onclick=()=>{attempts++;puzzle()};$('#retry').onclick=solve;draw();
+}
+function draw(){
+  if(!$('#board'))return;
+  $('#board').innerHTML=MAZE.map((row,j)=>[...row].map((c,i)=>{
+    const robot=i===x&&j===y, cart=(c==='A'||c==='B')&&!collected.has(c);
+    return '<div class="tile '+(c==='#'?'wall ':c==='G'?'goal ':cart?'pickup ':'')+(visited.has(i+','+j)?'trail ':'')+(robot?'robot':'')+'">'+(robot?'◈':c==='#'?'▧':c==='G'?'★':cart?c:visited.has(i+','+j)?'·':'')+'</div>'
+  }).join('')).join('');
+  $('#moves').textContent=path.length+' / '+MAX;
+  $('#mazeStatus').textContent='Robot: column '+(x+1)+', row '+(y+1)+' · '+collected.size+' of 2 cartridges';
+  for(const c of ['A','B']){const e=$('#cart'+c);e.textContent=c+(collected.has(c)?' · Collected ✓':' · Not collected');e.classList.toggle('collected',collected.has(c));}
+}
+function move(d){
+  if(!$('#board')||waiting||finished)return;
+  if(path.length>=MAX){error('Out of moves. Reset and try another route.');return;}
+  const [dx,dy]=DIR[d],nx=x+dx,ny=y+dy;
+  if(nx<0||nx>=MAZE[0].length||ny<0||ny>=MAZE.length||MAZE[ny][nx]==='#'){error('That path is blocked.');return;}
+  x=nx;y=ny;path.push(d);visited.add(x+','+y);error('');
+  const tile=MAZE[y][x];if(tile==='A'||tile==='B')collected.add(tile);draw();
+  if(tile==='G'&&collected.size===2){finished=true;solve();}
+  else if(path.length===MAX)error('Out of moves. Reset and try another route.');
+  else if(tile==='G')error('Collect both cartridges before exiting.');
+}
 document.addEventListener('keydown',e=>{const d={ArrowUp:'U',ArrowDown:'D',ArrowLeft:'L',ArrowRight:'R'}[e.key];if(d&&$('#board')){e.preventDefault();move(d)}});
 async function solve(){if(waiting)return;if(mode==='forms'){choices();return;}setBusy(true);try{await api('solve',{code,id,path});choices();}catch(e){error(e.message);$('#retry').hidden=false;}finally{setBusy(false)}}
 function choices(){if(mode==='forms'){app.innerHTML='<section class="panel narrow"><span class="eyebrow">Puzzle complete</span><h1>Unlock your ballot.</h1><p>Choose between Pixels (106 minutes) and Free Guy (115 minutes) in the Microsoft Forms ballot.</p>'+(FORMS?'<a class="button" href="'+esc(FORMS)+'">Open movie ballot</a>':'<p class="error">No ballot link was provided. Ask your teacher.</p>')+'</section>';return;}app.innerHTML='<section class="panel"><span class="eyebrow">Puzzle complete</span><h1>Choose the movie.</h1><p>'+(mode==='forms'?'Open the ballot and make your selection.':'One vote per browser. Pick carefully.')+'</p><div class="choicegrid"><button class="movie" data-choice="pixels">2015 · PG-13<strong>Pixels</strong><small>Classic arcade games · 106 minutes</small></button><button class="movie free" data-choice="freeguy">2021 · PG-13<strong>Free Guy</strong><small>Inside a video game · 115 minutes</small></button></div><div class="error" id="err"></div></section>';document.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>vote(b.dataset.choice));}
