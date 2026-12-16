@@ -1,20 +1,16 @@
 const { app } = require('@azure/functions');
 const { TableClient } = require('@azure/data-tables');
 const crypto = require('node:crypto');
-const MAZE = ['S.#.....','...##B.#','..###..#','...#.#..','#...#..#','#..#.#..','#.......','...A#..G'];
-const DIR = {U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]};
-const MAX = 30;
 const fail = (status,message) => { throw Object.assign(new Error(message),{status}); };
-function verifyPath(path) {
-  if (!Array.isArray(path) || path.length > MAX || !path.length) return false;
-  let x=0,y=0;const cartridges=new Set();
-  for (const d of path) {
-    if (!Object.hasOwn(DIR,d)) return false;
-    const [dx,dy]=DIR[d]; x+=dx;y+=dy;
-    if (x<0||x>=MAZE[0].length||y<0||y>=MAZE.length||MAZE[y][x]==='#') return false;
-    if (MAZE[y][x]==='A'||MAZE[y][x]==='B') cartridges.add(MAZE[y][x]);
-  }
-  return MAZE[y][x]==='G'&&cartridges.size===2;
+// A casual classroom poll: validate two completion records, including the
+// three-collision assist rule. Browser-controlled records are not cheat-proof.
+function verifyCrossings(crossings) {
+  if(!Array.isArray(crossings)||crossings.length!==2)return false;
+  return crossings.every((p,i)=>p&&p.stage===i+1&&typeof p.assisted==='boolean'&&
+    Number.isInteger(p.collisions)&&p.collisions>=0&&p.collisions<=3&&
+    Number.isInteger(p.moves)&&p.moves>= (p.assisted?3:9)&&
+    Number.isInteger(p.milliseconds)&&p.milliseconds>=0&&
+    (p.assisted?p.collisions===3:p.collisions<=2));
 }
 function authorize(key) {
   const expected=process.env.TEACHER_KEY;
@@ -105,7 +101,7 @@ app.http('classroom',{methods:['GET','POST','OPTIONS'],authLevel:'anonymous',han
       if(b.op==='solve'&&p.solved)return false;
       if(b.op==='vote'&&p.vote){if(p.vote===b.choice)return false;fail(409,'Your vote has already been recorded.');}
       if(s.closed)fail(409,'Voting has closed.');
-      if(b.op==='solve'){if(!verifyPath(b.path))fail(400,'Complete the maze first.');p.solved=true;}
+      if(b.op==='solve'){if(!verifyCrossings(b.crossings))fail(400,'Complete both cinema crossings first.');p.solved=true;}
       if(b.op==='vote'){if(!p.solved)fail(403,'Solve the maze first.');if(!['pixels','freeguy'].includes(b.choice))fail(400,'Choose a movie.');p.vote=b.choice;}
     });
     return response(summary(s,id));
@@ -114,4 +110,4 @@ app.http('classroom',{methods:['GET','POST','OPTIONS'],authLevel:'anonymous',han
     return response({ok:false,error:e.status?e.message:'Backend request failed. Check Azure configuration.'},e.status||500);
   }
 }});
-module.exports={verifyPath,MAZE,MAX,summary};
+module.exports={verifyCrossings,summary};

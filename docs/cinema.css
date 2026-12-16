@@ -1,0 +1,38 @@
+/* Full-viewport original arcade game. Teacher and diagnostic pages keep their existing styling. */
+.playing-cinema{overflow:hidden;background:#10172a}
+body.playing-cinema header,body.playing-cinema footer{display:none}
+body.playing-cinema main{max-width:none;width:100%;margin:0;min-height:100dvh;padding:6px 10px}
+.cinema-game{display:flex;align-items:center;flex-direction:column;gap:0}
+.cinema-game .gamepanel{padding:4px;width:100%;display:flex;flex-direction:column;align-items:center}
+.cinema-game .hud{width:min(100%,calc((100dvh - 112px)*1.53846));display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 auto 6px}
+.cinema-game .hud>div{padding:4px 9px;min-height:44px;border:1px solid #293b55;background:#14213a;border-radius:6px}
+.cinema-game .hud span{display:block;color:#adb9d3;font-size:12px;letter-spacing:.06em;font-weight:700}
+.cinema-game .hud b{display:block;font-size:20px;line-height:1.12;color:#ffe17e}
+.cinema-game .board-wrap{position:relative;overflow:hidden;aspect-ratio:600/390;width:min(100%,calc((100dvh - 112px)*1.53846));border:2px solid #334a66;border-radius:8px;background:#151d31}
+.cinema-game canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.cinema-game .scrim{position:absolute;inset:0;display:grid;place-items:center;background:#0812226b;text-align:center;padding:12px}
+.cinema-game .scrim h2{font-size:clamp(23px,5vw,55px);line-height:1.05;color:#ffe17e;letter-spacing:.025em;text-shadow:0 4px #17233b}
+.cinema-game .scrim button{font-size:20px;background:#ffe17e;color:#201827;min-width:125px}
+.cinema-game .arrival-banner{position:absolute;bottom:12px;left:10px;right:10px;max-width:520px;margin:auto;background:#10172af5;border:2px solid #ffe17e;border-radius:9px;text-align:center;padding:12px;color:#ffe17e;box-shadow:0 0 22px #f8c55955}
+.cinema-game .arrival-banner>div{font-size:22px;font-weight:900;letter-spacing:.03em}
+.cinema-game .arrival-banner p{margin:3px 0 9px;color:#f6f2e7}
+.cinema-game .arrival-banner button{background:#ffe17e;padding:8px 19px}
+.cinema-game .game-controls{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;width:min(100%,calc((100dvh - 112px)*1.53846));padding:3px 0 8px}
+.cinema-game .control-left,.cinema-game .control-pads{display:flex;gap:5px}
+.cinema-game .game-controls button{padding:6px 10px;font-size:14px}
+.cinema-game .control-pads button{min-width:42px;font-size:19px;line-height:1.2;touch-action:manipulation}
+.cinema-game .game-controls .status{margin:0;min-height:0;color:#ffe17e;font-size:13px;font-weight:700}
+.cinema-game .hidden{display:none!important}
+.live-ballot{text-align:center;margin:auto;max-width:940px}
+.live-ballot h1{font-size:clamp(29px,4.5vw,46px);margin:6px 0 13px}
+.poster-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:0 auto;max-width:750px}
+.poster-vote{display:block;width:100%;padding:7px;background:#141e35;border:3px solid;border-radius:12px;color:#f4f6ff;text-align:left;overflow:hidden}
+.poster-vote.pixels-frame{border-color:#ffcc63;box-shadow:0 0 15px #ffcc6344}
+.poster-vote.free-frame{border-color:#54d9ef;box-shadow:0 0 15px #54d9ef44}
+.poster-vote:hover{filter:brightness(1.15)}
+.poster-vote img{display:block;width:100%;height:min(52vh,430px);object-fit:contain;background:#0b1324;border-radius:5px}
+.poster-details{display:grid;gap:4px;padding:9px 8px 3px}
+.poster-details strong{font-size:21px}
+.poster-details span{font-size:14px;color:#b4c5dc}
+.poster-details b{color:#63eadd;font-size:14px}
+@media(max-width:760px){body.playing-cinema{overflow:auto}.cinema-game .board-wrap,.cinema-game .hud,.cinema-game .game-controls{width:100%}.cinema-game .game-controls{justify-content:center}.cinema-game .game-controls .status{flex-basis:100%;text-align:center}.poster-vote img{height:min(46vh,330px)}.poster-choices{gap:10px}}
